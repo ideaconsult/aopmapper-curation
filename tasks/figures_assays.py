@@ -255,7 +255,7 @@ if enabled:
                  "corroboration. min_support marks the consensus threshold.",
                  ha="center", va="top", fontsize=7.5, style="italic", wrap=True)
         out = FIG_DIR / "fig_assay_consensus_support.png"
-        fig.savefig(out, dpi=140, bbox_inches="tight")
+        fig.savefig(out, dpi=300, bbox_inches="tight")
         plt.close(fig)
         logger.info(f"wrote {out}")
     else:
