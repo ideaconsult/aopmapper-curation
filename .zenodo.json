@@ -7,7 +7,6 @@
   "keywords": ["adverse outcome pathways", "AOP-Wiki", "key event components", "assay metadata", "Methods2AOP", "LLM extraction", "FAIR data"],
   "creators": [
     {"orcid": "0000-0002-4322-6179", "name": "Jeliazkova, Nina", "affiliation": "Ideaconsult Ltd., Sofia, Bulgaria"},
-    {"orcid": "0000-0002-3435-7775", "name": "Nymark, Penny", "affiliation": "Institute of Environmental Medicine, Karolinska Institutet, Stockholm, Sweden"},
     {"orcid": "0000-0002-1520-5995", "name": "Jeliazkov, Vedrin", "affiliation": "Ideaconsult Ltd., Sofia, Bulgaria"}
   ],
   "related_identifiers": [
