@@ -83,7 +83,7 @@ uv run pytest
 
 ## License
 
-[GNU Affero General Public License v3.0](LICENSE), Copyright (C) IDEAconsult.
+[GNU Affero General Public License v3.0 (AGPL-3.0-only)](LICENSE), Copyright (C) IDEAconsult.
 
 The AGPL's network-use clause applies: if you run a modified version of this pipeline
 as a network service, you must make your modified source available to its users.
