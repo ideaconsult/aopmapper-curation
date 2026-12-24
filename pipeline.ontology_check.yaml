@@ -1,0 +1,24 @@
+# Do the ontology ids of the curated assays fit their labels? (tasks/check_ontology_labels.py)
+#
+# On its own on purpose: it reads the xml_records file that pipeline.yaml has already
+# written, as a plain path and not as an upstream task, so running it can never rebuild or
+# change any published output. Run:
+#     uv run ploomber build -e pipeline.ontology_check.yaml
+# (picks up env.ontology_check.yaml)
+executor: serial
+
+meta:
+    extract_upstream: False
+
+tasks:
+  - source: tasks/check_ontology_labels.py
+    product:
+      nb: "{{products}}/check_ontology_labels.ipynb"
+      summary: "{{products}}/ontology_check_summary.json"
+      terms: "{{products}}/ontology_check_terms.tsv"
+      corrections: "{{products}}/ontology_corrections.json"
+      review: "{{products}}/ontology_review.tsv"
+    params:
+      xml_records: "{{xml_records}}"
+      ols_cache: "{{products}}/ols_labels_cache.json"
+      threads: "{{threads}}"
