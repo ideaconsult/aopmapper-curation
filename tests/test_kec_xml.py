@@ -456,8 +456,18 @@ def test_normalise_slot(raw, expected):
 
 def test_term_guid_is_deterministic_uuid5_and_separates_the_slot_kinds():
     a = kx.term_guid("process", "GO", "GO_0006954", "inflammatory response")
-    assert a == kx.term_guid("process", "GO", "GO_0006954", "a different name")
-    assert a == kx.term_guid("process", "GO", "go_0006954", "x")           # id case-folded
+    assert a == kx.term_guid("process", "GO", "go_0006954", " Inflammatory Response ")   # folded
+    assert re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}", a)
+    assert a != kx.term_guid("object", "GO", "GO_0006954", "inflammatory response")
+    assert a != kx.term_guid("process", "PR", "GO_0006954", "inflammatory response")
+    assert a != kx.term_guid("process", "GO", "GO_0006955", "inflammatory response")
+
+
+def test_a_wrong_identifier_does_not_merge_two_names():
+    """The models supply the identifiers and get them wrong: "membrane lipids" and "chloride ion"
+    were both extracted with CHEBI_24453. They stay two terms, both keeping that id."""
+    a = kx.term_guid("object", "CHEBI", "CHEBI_24453", "membrane lipids")
+    assert a != kx.term_guid("object", "CHEBI", "CHEBI_24453", "chloride ion")
     assert re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}", a)
     assert a != kx.term_guid("object", "GO", "GO_0006954", "inflammatory response")
     assert a != kx.term_guid("process", "PR", "GO_0006954", "inflammatory response")
@@ -578,3 +588,29 @@ def test_html_view_mirrors_the_viz_report(tmp_path):
     assert "https://www.ebi.ac.uk/ols4/search?q=GO_0006954" in text
     assert re.search(r"3\s+accepted \(support &gt;= 2\)", text)
     assert "sup=1: 1" in text and 'class="bin dropped"' in text
+
+
+def test_one_identifier_under_two_names_stays_two_terms_and_is_counted(tmp_path):
+    """The identifiers come from the models and can be wrong: CHEBI_24453 was given for both
+    "membrane lipids" and "chloride ion". Both names are exported, both keep the identifier, and
+    the report counts the clash instead of hiding it behind the more frequent name."""
+    lipids = slot("membrane lipids", "CHEBI_24453", "CHEBI")
+    chloride = slot("chloride ion", "CHEBI_24453", "CHEBI")
+    viz = copy.deepcopy(make_viz())
+    ke2 = next(k for k in viz["kes"] if k["ke_id"] == "KE2")
+    ke2["clusters"] = [
+        cl(2, ["m_a", "m_b"], (lipids, INFLAM, INCREASED),
+           [member(m, lipids, INFLAM, INCREASED, matched=False) for m in ("m_a", "m_b")]),
+        cl(2, ["m_a", "m_c"], (chloride, INFLAM, INCREASED),
+           [member(m, chloride, INFLAM, INCREASED, matched=False) for m in ("m_a", "m_c")]),
+    ]
+    path, report = write(tmp_path, viz)
+    root = root_of(path)
+    names = by_name(root)
+    assert {"membrane lipids", "chloride ion"} <= set(names)
+    sid = lambda t: t.findtext("c:source-id", namespaces=NS) or t.get("source-id")
+    assert {sid(t) for n in ("membrane lipids", "chloride ion") for t in names[n]} == {"CHEBI_24453"}
+    assert report.ids_with_several_names == 1
+    objects = {t.get("object-id") for t in root.iterfind("c:consensus-triple", NS)
+               if t.get("ke-id") == KE_UUID["KE2"]}
+    assert len(objects) == 2, "each cluster keeps the name its own models wrote"

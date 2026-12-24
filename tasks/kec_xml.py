@@ -35,7 +35,7 @@ from __future__ import annotations
 
 import re
 import uuid
-from collections import Counter
+from collections import Counter, defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable, Optional
@@ -92,7 +92,8 @@ class KecXmlReport:
     n_curated_missed: int = 0
     n_terms: Counter = field(default_factory=Counter)             # kind -> n
     terms_without_iri: Counter = field(default_factory=Counter)   # kind -> n
-    terms_with_name_variants: int = 0
+    terms_with_name_variants: int = 0   # one term, several spellings of its name
+    ids_with_several_names: int = 0     # one (kind, ontology, id) under several names: a wrong id
     unknown_prefixes: Counter = field(default_factory=Counter)    # prefix -> n (terms)
     # exported without the slot / not exported at all
     clusters_without_object: int = 0
@@ -128,6 +129,7 @@ class KecXmlReport:
             "n_terms": dict(self.n_terms),
             "terms_without_iri": dict(self.terms_without_iri),
             "terms_with_name_variants": self.terms_with_name_variants,
+            "ids_with_several_names": self.ids_with_several_names,
             "unknown_prefixes": dict(self.unknown_prefixes),
             "clusters_without_object": self.clusters_without_object,
             "clusters_without_process": self.clusters_without_process,
@@ -247,9 +249,16 @@ def derive_status(ke: dict, min_support: int = 1) -> KeStatus:
 # ── terms ─────────────────────────────────────────────────────────────────────
 
 def term_guid(kind: str, source: str, source_id: str, name: str) -> str:
-    """Deterministic uuid5 over (slot kind, ontology, normalised id); over the case-folded
-    name when there is no id. The same term is the same object for every KE and model."""
-    ident = (source_id.casefold() if source_id else f"|{_norm(name)}")
+    """Deterministic uuid5 over (slot kind, ontology, normalised id, normalised name); over the
+    name alone when there is no id. A name and an id together are one term, so the same name with
+    the same id is the same object for every KE and model.
+
+    The name is part of the key because the identifiers come from the models and can be wrong: a
+    wrong id that two different names carry would otherwise merge them into one term, and the
+    exported name would be whichever name occurred more often in the release, not the name the
+    models wrote for that Key Event. Terms that share (kind, ontology, id) but not the name are
+    counted in the report as `ids_with_several_names` and are a worklist for the ontology check."""
+    ident = (f"{source_id.casefold()}|{_norm(name)}" if source_id else f"|{_norm(name)}")
     return str(uuid.uuid5(KEC_UUID_NAMESPACE, f"term|{kind}|{source}|{ident}"))
 
 
@@ -303,6 +312,12 @@ class _Terms:
 
     def objects(self) -> list[KecConsensus.Terms.Term]:
         out = []
+        by_id: dict[tuple, set] = defaultdict(set)
+        for e in self.entries.values():
+            if e["source_id"]:
+                by_id[e["kind"], e["source"], e["source_id"].casefold()].add(
+                    _norm(min(e["names"], key=lambda n: (-e["names"][n], n.casefold(), n))))
+        self.report.ids_with_several_names = sum(1 for names in by_id.values() if len(names) > 1)
         for gid, e in self.entries.items():
             names = sorted(e["names"], key=lambda n: (-e["names"][n], n.casefold(), n))
             if len(names) > 1:
